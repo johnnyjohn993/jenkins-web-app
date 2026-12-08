@@ -11,8 +11,18 @@ pipeline {
             parallel {
                 stage('Backend Unit Tests') {
                     steps {
-                        dir('backend') {
-                            sh 'docker run --rm -v "$(pwd)":/app -w /app node:20-alpine npm test'
+                        script {
+                            dir('backend') {
+                                def exitCode = sh(returnStatus: true, script: '''
+                                    mkdir -p reports
+                                    docker run --rm -v "$(pwd)":/app -w /app node:20-alpine \
+                                      sh -c 'node --test --test-reporter=junit --test-reporter-destination=/app/reports/junit.xml'
+                                ''')
+                                junit 'reports/junit.xml'
+                                if (exitCode != 0) {
+                                    error("Backend unit tests failed (exit code ${exitCode})")
+                                }
+                            }
                         }
                     }
                 }
